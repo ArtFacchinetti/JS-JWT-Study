@@ -3,7 +3,6 @@ import 'dotenv/config'
 import jwt from 'jsonwebtoken'
 
 const PORT = process.env.PORT
-
 const JWT_SECRET_KEY = process.env.JWT_SECRET_KEY
 
 const app = express()
@@ -14,27 +13,69 @@ const usersDb = [
     {username: "Felipe", password: "67890", role:"guest"}
 ]
 
-app.post("/login", (req, res) => {
-    const {username, password} = req.body;
-
+function searchUser(username, password) {
     const user = usersDb.find(user => 
         user.username == username &&
         user.password == password
     )
+    return user
+}
+
+function authorizationMiddleware(req, res, next) {
+    const authHeader = req.headers.authorization;
+
+    if(!authHeader) {
+        return res.status(400).send({status:'400', message:"Request missing auth headers"})
+    }
+
+    const token = authHeader.split(" ")[1];
+
+    const payload = jwt.verify(token, JWT_SECRET_KEY);
+
+    req.user = payload
+
+    next()
+}
+
+function authorizeRole(role) {
+    return (req, res, next) => {
+        if (req.user.role !== role) {
+            return res.sendStatus(403);
+        }
+
+        next();
+    };
+}
+
+app.post("/login", (req, res) => {
+    const {username, password} = req.body;
+
+    if(!username || !password){
+        res.status(400).send({status:'400', message:"Request do not contains 'username' or 'password'"})
+    }
+
+    const user = searchUser(username, password)
 
     if(!user) {
         res.status(401).send("Username or password don't match...")
-    } else {
-            const token = jwt.sign({
-                username: user.username,
-                role: user.role
-            },
-            JWT_SECRET_KEY,
-            {
-                expiresIn: "1m"
-            }
+    }
+
+    try {
+        const token = jwt.sign({
+            username: user.username,
+            role: user.role
+        },
+        JWT_SECRET_KEY,
+        {
+            expiresIn: "5m"
+        }
         )
-            res.status(201).send({message:"Token successfully signed", token:token})
+            
+        res.status(201).send({message:"Token successfully signed", token:token})
+
+    } catch (err) {
+        res.status(500).send({status:'500', message:"Internal server error"});
+        console.log(err)
     }
 })
 
@@ -53,8 +94,18 @@ app.get("/secretdata", (req, res) => {
 
 })
 
-app.get("/secretdata/admin", (req, res) => {
-    
+app.get("/secretdata/admin", authorizationMiddleware, authorizeRole("admin"),(req, res) => {
+    const authHeader = req.headers.authorization;
+
+    const token = authHeader.split(" ")[1];
+
+    const payload = jwt.verify(token, JWT_SECRET_KEY)
+
+    if(!payload){
+        res.status(401).send("Token expired or invalid!")
+    } else {
+        res.status(200).send({message: "You can now access ADMIN ONLY DATA!"})
+    }
 })
 
 app.get("/publicdata", (req, res) => {
