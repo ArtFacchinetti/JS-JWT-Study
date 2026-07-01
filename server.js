@@ -4,6 +4,8 @@ import jwt from 'jsonwebtoken'
 
 const PORT = process.env.PORT
 
+const JWT_SECRET_KEY = process.env.JWT_SECRET_KEY
+
 const app = express()
 app.use(express.json())
 
@@ -13,7 +15,27 @@ const usersDb = [
 ]
 
 app.post("/login", (req, res) => {
+    const {username, password} = req.body;
 
+    const user = usersDb.find(user => 
+        user.username == username &&
+        user.password == password
+    )
+
+    if(!user) {
+        res.status(401).send("Username or password don't match...")
+    } else {
+            const token = jwt.sign({
+                username: user.username,
+                role: user.role
+            },
+            JWT_SECRET_KEY,
+            {
+                expiresIn: "1m"
+            }
+        )
+            res.status(201).send({message:"Token successfully signed", token:token})
+    }
 })
 
 app.get("/secretdata", (req, res) => {
