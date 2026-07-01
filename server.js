@@ -39,7 +39,18 @@ app.post("/login", (req, res) => {
 })
 
 app.get("/secretdata", (req, res) => {
-    
+    const authHeader = req.headers.authorization;
+
+    const token = authHeader.split(" ")[1];
+
+    const payload = jwt.verify(token, JWT_SECRET_KEY)
+
+    if(!payload){
+        res.status(401).send("Token expired or invalid!")
+    } else {
+        res.status(200).send({message: "You can now access secret data!"})
+    }
+
 })
 
 app.get("/secretdata/admin", (req, res) => {
