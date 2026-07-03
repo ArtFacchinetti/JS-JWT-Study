@@ -40,7 +40,7 @@ function authorizationMiddleware(req, res, next) {
 function authorizeRole(role) {
     return (req, res, next) => {
         if (req.user.role !== role) {
-            return res.sendStatus(403);
+        return res.status(403).send({status:'403', message:"Role " + req.user.role + " can not access this route!!"})
         }
 
         next();
@@ -71,7 +71,7 @@ app.post("/login", (req, res) => {
         }
         )
             
-        res.status(201).send({message:"Token successfully signed", token:token})
+        res.status(201).send({satatus: "201", message:"Token successfully signed", token:token})
 
     } catch (err) {
         res.status(500).send({status:'500', message:"Internal server error"});
